@@ -36,6 +36,8 @@ public class WaitlistController {
             return ResponseEntity.ok(reservation);
         } catch (ReservationService.NoSuchElementException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        } catch (ReservationService.TableUnavailableException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
         }
     }
 

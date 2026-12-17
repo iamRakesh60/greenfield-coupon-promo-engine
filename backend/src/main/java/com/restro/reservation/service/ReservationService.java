@@ -14,9 +14,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicLong;
 
 @Service
@@ -95,25 +93,23 @@ public class ReservationService {
     }
 
     /**
-     * Confirms a reservation for a table/time window if it's free.
-     *
-     * The availability check and the confirming write are two separate
-     * steps against shared state (the `reservations` map), with no lock
-     * around the combined check+reserve. Two concurrent requests for the
-     * same table/overlapping window can both pass the availability check
-     * before either has written its reservation, so both get confirmed.
+     * Confirms a reservation for a table/time window if it's free. The
+     * check and the write happen under the table's lock, so overlapping
+     * requests for one table cannot both pass the check.
      */
     public Reservation confirmReservation(long tableId, String partyName, Instant startTime, Instant endTime) {
-        getTableById(tableId); // 404s if the table doesn't exist
+        Table table = getTableById(tableId); // 404s if the table doesn't exist
 
-        if (!isTableAvailable(tableId, startTime, endTime)) {
-            throw new TableUnavailableException("Table " + tableId + " is not available for the requested window");
+        synchronized (table) {
+            if (!isTableAvailable(tableId, startTime, endTime)) {
+                throw new TableUnavailableException("Table " + tableId + " is not available for the requested window");
+            }
+
+            Reservation reservation = new Reservation(
+                    reservationIdSeq.getAndIncrement(), tableId, partyName, startTime, endTime, "CONFIRMED");
+            reservations.put(reservation.getId(), reservation);
+            return reservation;
         }
-
-        Reservation reservation = new Reservation(
-                reservationIdSeq.getAndIncrement(), tableId, partyName, startTime, endTime, "CONFIRMED");
-        reservations.put(reservation.getId(), reservation);
-        return reservation;
     }
 
     public List<Reservation> getAllReservations() {
@@ -161,40 +157,16 @@ public class ReservationService {
     }
 
     /**
-     * Promotes a waitlisted party: finds an available table, notifies the
-     * party by SMS, marks the table's seating flag, and confirms.
-     *
-     * For parties of 3+, this fans out one sub-task per party member onto
-     * the shared executor (simulating per-seat prep steps), and each of
-     * those sub-tasks itself submits a table-availability check to the
-     * *same* shared executor and blocks on its result. With a
-     * fixed-size-2 pool, two member tasks alone are enough to occupy both
-     * worker threads, and their nested availability-check sub-tasks then
-     * sit in the queue forever waiting for a thread that will never free
-     * up (the outer tasks are themselves blocked waiting on those
-     * sub-tasks) - classic thread-pool self-deadlock.
+     * Promotes a waitlisted party: reserves the table, marks the table's
+     * seating flag, and notifies the party by SMS.
      */
     public Reservation promoteFromWaitlist(long waitlistId, long tableId) {
         WaitlistEntry entry = getWaitlistEntry(waitlistId);
         Table table = getTableById(tableId);
 
-        List<Future<Boolean>> memberTasks = new ArrayList<>();
-        for (int i = 0; i < entry.getPartySize(); i++) {
-            Future<Boolean> memberTask = sharedExecutor.submit(() -> {
-                Future<Boolean> availabilityCheck = sharedExecutor.submit(
-                        () -> isTableAvailable(tableId, Instant.now(), Instant.now().plus(90, ChronoUnit.MINUTES)));
-                return availabilityCheck.get();
-            });
-            memberTasks.add(memberTask);
-        }
-
-        for (Future<Boolean> memberTask : memberTasks) {
-            try {
-                memberTask.get();
-            } catch (InterruptedException | ExecutionException e) {
-                throw new RuntimeException("Promotion failed for waitlist entry " + waitlistId, e);
-            }
-        }
+        Instant start = Instant.now();
+        Reservation reservation = confirmReservation(
+                tableId, entry.getPartyName(), start, start.plus(90, ChronoUnit.MINUTES));
 
         table.setSeatingInProgress(true);
 
@@ -211,12 +183,6 @@ public class ReservationService {
         table.setSeatingInProgress(false);
 
         entry.setStatus("SEATED");
-
-        Instant start = Instant.now();
-        Instant end = start.plus(90, ChronoUnit.MINUTES);
-        Reservation reservation = new Reservation(
-                reservationIdSeq.getAndIncrement(), tableId, entry.getPartyName(), start, end, "CONFIRMED");
-        reservations.put(reservation.getId(), reservation);
         return reservation;
     }
 
