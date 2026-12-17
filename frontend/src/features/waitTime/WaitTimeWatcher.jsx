@@ -16,11 +16,7 @@ export default function WaitTimeWatcher({ waitlistId }) {
     }, POLL_INTERVAL_MS);
 
     return () => clearInterval(intervalId);
-    // Empty deps: the effect only ever runs once, so the interval
-    // callback keeps closing over the *first* waitlistId prop value
-    // forever - switching which party is being viewed never restarts
-    // the poller against the new id.
-  }, []);
+  }, [dispatch, waitlistId]);
 
   return (
     <div>
