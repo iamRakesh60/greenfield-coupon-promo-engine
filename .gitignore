@@ -1,0 +1,15 @@
+# build output
+build/
+bin/
+out/
+.gradle/
+node_modules/
+dist/
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+*.log
