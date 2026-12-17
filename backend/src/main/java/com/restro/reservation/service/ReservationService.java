@@ -135,11 +135,6 @@ public class ReservationService {
     /**
      * Ordered by priority: VIP first, then larger parties, then who's
      * been waiting longest.
-     *
-     * Sorts by `joinedAt` only, and subtracts `priorityBoost` instead of
-     * adding it — so a positive boost makes a party's effective wait
-     * *longer*, pushing VIPs and (via priorityBoost also standing in for
-     * "large party") bigger parties further down the list instead of up.
      */
     public List<WaitlistEntry> getWaitlistOrdered() {
         List<WaitlistEntry> waiting = new ArrayList<>();
@@ -148,7 +143,9 @@ public class ReservationService {
                 waiting.add(e);
             }
         }
-        waiting.sort(Comparator.comparing(e -> e.getJoinedAt().minusSeconds(e.getPriorityBoost() * 60L)));
+        waiting.sort(Comparator.comparing(WaitlistEntry::isVip).reversed()
+                .thenComparing(Comparator.comparingInt(WaitlistEntry::getPartySize).reversed())
+                .thenComparing(WaitlistEntry::getJoinedAt));
         return waiting;
     }
 
