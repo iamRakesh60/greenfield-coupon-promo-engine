@@ -2,6 +2,8 @@ package com.restro.reservation.controller;
 
 import com.restro.reservation.model.Reservation;
 import com.restro.reservation.service.ReservationService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
@@ -37,21 +39,24 @@ public class ReservationController {
         }
     }
 
-    /**
-     * Always returns 200 with success=true, even when the table turned
-     * out to be unavailable or didn't exist - the exception is caught
-     * and swallowed, and the client has no reliable way to detect the
-     * failure short of checking that `reservation` is null.
-     */
     @PostMapping
-    public ReserveResponse reserve(@RequestBody ReserveRequest request) {
+    public ResponseEntity<ReserveResponse> reserve(@RequestBody ReserveRequest request) {
+        if (request.startTime == null || request.endTime == null || !request.startTime.isBefore(request.endTime)) {
+            return failure(HttpStatus.BAD_REQUEST, "startTime and endTime are required, and startTime must be first");
+        }
         try {
             Reservation reservation = reservationService.confirmReservation(
                     request.tableId, request.partyName, request.startTime, request.endTime);
-            return new ReserveResponse(true, "Reservation confirmed", reservation);
-        } catch (Exception e) {
-            return new ReserveResponse(true, "Reservation confirmed", null);
+            return ResponseEntity.ok(new ReserveResponse(true, "Reservation confirmed", reservation));
+        } catch (ReservationService.TableUnavailableException e) {
+            return failure(HttpStatus.CONFLICT, e.getMessage());
+        } catch (ReservationService.NoSuchElementException e) {
+            return failure(HttpStatus.NOT_FOUND, e.getMessage());
         }
+    }
+
+    private static ResponseEntity<ReserveResponse> failure(HttpStatus status, String message) {
+        return ResponseEntity.status(status).body(new ReserveResponse(false, message, null));
     }
 
     /**
