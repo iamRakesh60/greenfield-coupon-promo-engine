@@ -31,6 +31,8 @@ endpoints:
 
 - `GET /api/tables` — all tables
 - `GET /api/tables/{id}` — single table (includes seating-in-progress flag)
+- `POST /api/tables/{id}/seated` — host confirms the party is seated, which
+  clears the seating-in-progress flag
 - `GET /api/reservations?page=1&size=10` — paginated reservation list
   (page is documented as 1-based)
 - `POST /api/reservations` — body
