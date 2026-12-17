@@ -118,7 +118,8 @@ public class ReservationService {
 
     public List<Reservation> getAllReservations() {
         List<Reservation> all = new ArrayList<>(reservations.values());
-        all.sort(Comparator.comparing(Reservation::getStartTime));
+        // The id breaks ties, so equal start times cannot swap between pages.
+        all.sort(Comparator.comparing(Reservation::getStartTime).thenComparingLong(Reservation::getId));
         return all;
     }
 
@@ -127,8 +128,8 @@ public class ReservationService {
      */
     public List<Reservation> getReservationsPage(int page, int size) {
         List<Reservation> all = getAllReservations();
-        int fromIndex = page * size;
-        int toIndex = Math.min(fromIndex + size, all.size());
+        int fromIndex = (int) Math.min((page - 1L) * size, all.size());
+        int toIndex = (int) Math.min((long) fromIndex + size, all.size());
         return all.subList(fromIndex, toIndex);
     }
 

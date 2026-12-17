@@ -5,6 +5,7 @@ import com.restro.reservation.service.ReservationService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.List;
@@ -59,17 +60,14 @@ public class ReservationController {
         return ResponseEntity.status(status).body(new ReserveResponse(false, message, null));
     }
 
-    /**
-     * Lists reservations. `page` is documented as 1-based, but the
-     * service treats it as 0-based when slicing - so page=1 (the
-     * "first" page per the docs) actually skips the first `size`
-     * entries, and requesting a page past the end throws instead of
-     * returning an empty list (subList with fromIndex > size()).
-     */
+    /** Lists reservations. `page` is 1-based; a page past the end is empty. */
     @GetMapping
     public List<Reservation> list(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size) {
+        if (page < 1 || size < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "page and size must be at least 1");
+        }
         return reservationService.getReservationsPage(page, size);
     }
 }
