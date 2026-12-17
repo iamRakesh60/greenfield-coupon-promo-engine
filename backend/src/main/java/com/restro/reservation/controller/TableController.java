@@ -32,4 +32,13 @@ public class TableController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
     }
+
+    @PostMapping("/{id}/seated")
+    public ResponseEntity<Table> markSeated(@PathVariable long id) {
+        try {
+            return ResponseEntity.ok(reservationService.markSeated(id));
+        } catch (ReservationService.NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
+    }
 }

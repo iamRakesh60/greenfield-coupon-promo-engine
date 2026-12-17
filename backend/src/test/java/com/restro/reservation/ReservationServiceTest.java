@@ -94,12 +94,15 @@ class ReservationServiceTest {
     }
 
     @Test
-    void seatingStaysInProgressAfterPromotion() {
+    void seatingStaysInProgressUntilTheHostMarksThePartySeated() {
         ReservationService service = serviceWithHungSms();
 
         assertTimeoutPreemptively(Duration.ofSeconds(3), () -> service.promoteFromWaitlist(SHARMA, 1));
 
         assertThat(service.getTableById(1).isSeatingInProgress()).isTrue();
+
+        service.markSeated(1);
+        assertThat(service.getTableById(1).isSeatingInProgress()).isFalse();
     }
 
     @Test

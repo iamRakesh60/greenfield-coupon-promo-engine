@@ -176,14 +176,15 @@ public class ReservationService {
 
         smsExecutor.submit(() -> notifyParty(entry.getId()));
 
-        // Cleared right after handing the seating work off, not when
-        // seating actually completes - so the flag can read "true" for a
-        // while, or (as here) get cleared before the party is actually
-        // walked to the table.
-        table.setSeatingInProgress(false);
-
         entry.setStatus("SEATED");
         return reservation;
+    }
+
+    /** Called by the host once the party is at the table; only then is seating finished. */
+    public Table markSeated(long tableId) {
+        Table table = getTableById(tableId);
+        table.setSeatingInProgress(false);
+        return table;
     }
 
     private void notifyParty(long waitlistId) {
