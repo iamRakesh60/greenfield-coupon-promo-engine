@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { fetchWaitlist, promoteFromWaitlist } from './waitlistSlice';
+import { fetchTables, fetchWaitlist, markSeated, promoteFromWaitlist } from './waitlistSlice';
 
 export default function WaitlistPanel({ onSelect }) {
   const dispatch = useDispatch();
-  const { list, status, error, lastPromotion } = useSelector((state) => state.waitlist);
+  const { list, tables, status, error, lastPromotion, actionError } = useSelector((state) => state.waitlist);
   const [tableId, setTableId] = useState(3);
 
   useEffect(() => {
     dispatch(fetchWaitlist());
+    dispatch(fetchTables());
   }, [dispatch]);
 
   const handlePromote = (waitlistId) => {
@@ -27,7 +28,15 @@ export default function WaitlistPanel({ onSelect }) {
 
       {status === 'loading' && <p>Loading...</p>}
       {status === 'failed' && <p style={{ color: 'red' }}>Error: {error}</p>}
+      {actionError && <p style={{ color: 'red' }}>Error: {actionError}</p>}
       {lastPromotion && <p>Last promotion: table {lastPromotion.tableId} - {lastPromotion.partyName}</p>}
+
+      {tables.filter((t) => t.seatingInProgress).map((t) => (
+        <p key={t.id}>
+          Table {t.id}: seating in progress{' '}
+          <button onClick={() => dispatch(markSeated(t.id))}>Party seated</button>
+        </p>
+      ))}
 
       <table border="1" cellPadding="6" style={{ borderCollapse: 'collapse', width: '100%' }}>
         <thead>
