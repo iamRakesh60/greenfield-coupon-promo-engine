@@ -4,6 +4,8 @@ import com.restro.reservation.client.SmsNotificationClient;
 import com.restro.reservation.model.Reservation;
 import com.restro.reservation.model.Table;
 import com.restro.reservation.model.WaitlistEntry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -20,6 +22,8 @@ import java.util.concurrent.atomic.AtomicLong;
 @Service
 public class ReservationService {
 
+    private static final Logger log = LoggerFactory.getLogger(ReservationService.class);
+
     private final Map<Long, Table> tables = new ConcurrentHashMap<>();
     private final Map<Long, Reservation> reservations = new ConcurrentHashMap<>();
     private final Map<Long, WaitlistEntry> waitlist = new ConcurrentHashMap<>();
@@ -27,12 +31,12 @@ public class ReservationService {
     private final AtomicLong reservationIdSeq = new AtomicLong(1);
     private final AtomicLong waitlistIdSeq = new AtomicLong(1);
 
-    private final ExecutorService sharedExecutor;
+    private final ExecutorService smsExecutor;
     private final SmsNotificationClient smsNotificationClient;
 
     @Autowired
-    public ReservationService(ExecutorService sharedExecutor, SmsNotificationClient smsNotificationClient) {
-        this.sharedExecutor = sharedExecutor;
+    public ReservationService(ExecutorService smsExecutor, SmsNotificationClient smsNotificationClient) {
+        this.smsExecutor = smsExecutor;
         this.smsNotificationClient = smsNotificationClient;
         seedData();
     }
@@ -170,11 +174,7 @@ public class ReservationService {
 
         table.setSeatingInProgress(true);
 
-        // Fire-and-forget SMS notification, submitted to the same shared
-        // pool as everything else and called through a plain RestTemplate
-        // with no timeout configured - a slow/hung SMS mock ties up a
-        // worker thread indefinitely.
-        sharedExecutor.submit(() -> smsNotificationClient.notifyParty(entry.getId()));
+        smsExecutor.submit(() -> notifyParty(entry.getId()));
 
         // Cleared right after handing the seating work off, not when
         // seating actually completes - so the flag can read "true" for a
@@ -184,6 +184,15 @@ public class ReservationService {
 
         entry.setStatus("SEATED");
         return reservation;
+    }
+
+    private void notifyParty(long waitlistId) {
+        try {
+            smsNotificationClient.notifyParty(waitlistId);
+        } catch (RuntimeException e) {
+            // The table is already reserved, so a failed SMS must not undo that.
+            log.warn("SMS notification failed for waitlist entry {}: {}", waitlistId, e.getMessage());
+        }
     }
 
     public int estimateWaitMinutes(long waitlistId) {
