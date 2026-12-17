@@ -42,11 +42,7 @@ const waitlistSlice = createSlice({
       })
       .addCase(fetchWaitlist.fulfilled, (state, action) => {
         state.status = 'succeeded';
-        // Reassigning the `state` parameter itself, rather than mutating
-        // a field on it (or returning a new state object) - Immer's
-        // draft proxy never sees this reassignment, so the store's
-        // actual state.list is left as [] and nothing renders.
-        state = action.payload;
+        state.list = action.payload;
       })
       .addCase(fetchWaitlist.rejected, (state, action) => {
         state.status = 'failed';
