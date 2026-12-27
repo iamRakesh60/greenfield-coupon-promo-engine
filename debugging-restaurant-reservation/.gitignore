@@ -1,0 +1,9 @@
+build/
+.gradle/
+bin/
+out/
+node_modules/
+dist/
+.idea/
+*.iml
+*.log
