@@ -2,9 +2,10 @@
 
 This repository holds two separate exercises:
 
-- **Greenfield (this branch, `main`):** the coupon engine described below.
-- **Debugging ([`debugging` branch](https://github.com/iamRakesh60/greenfield-coupon-promo-engine/tree/debugging)):** the restaurant
-  reservation fixes, explained in [`BUGS_FOUND.md`](https://github.com/iamRakesh60/greenfield-coupon-promo-engine/blob/debugging/BUGS_FOUND.md).
+- **Greenfield:** the coupon engine described below, in `backend` and `frontend`.
+- **Debugging:** the restaurant reservation fixes, in
+  [`debugging-restaurant-reservation`](debugging-restaurant-reservation), explained in
+  [`BUGS_FOUND.md`](debugging-restaurant-reservation/BUGS_FOUND.md).
 
 A promo code can never be redeemed more than its limit, or more than once per
 user, even when many requests arrive at once.
