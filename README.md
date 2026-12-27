@@ -48,6 +48,15 @@ and checks that exactly 100 succeed.
 - **Timeouts:** checkout waits up to 2 s for promo, retries once, then returns 503.
 - **Polling:** the page refreshes the count every 2 seconds.
 
+## Known gaps
+
+Data is in memory and the limit holds for one promo instance only; several would
+need a database.
+
+## If two teams owned these services
+
+I would add an `Idempotency-Key` header and a versioned API.
+
 ## With more time
 
 A database, reserve/confirm steps around payment, a circuit breaker and metrics.
