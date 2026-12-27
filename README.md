@@ -48,18 +48,6 @@ and checks that exactly 100 succeed.
 - **Timeouts:** checkout waits up to 2 s for promo, retries once, then returns 503.
 - **Polling:** the page refreshes the count every 2 seconds.
 
-## Known gaps
-
-- Data is in memory, so a restart clears it.
-- The limit holds for one promo instance only. Several would need a database with
-  a unique `(code, user_id)` and an atomic update.
-- A redemption cannot be cancelled or refunded.
-
-## If two teams owned these services
-
-An `Idempotency-Key` header, a versioned API with contract tests, and
-authentication between the services.
-
 ## With more time
 
 A database, reserve/confirm steps around payment, a circuit breaker and metrics.
